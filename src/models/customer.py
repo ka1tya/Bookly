@@ -22,7 +22,6 @@ class Customer(Base):
     addresses: Mapped[list[Address]] = relationship(
         back_populates="customer", cascade="all, delete-orphan", passive_deletes=True
     )
-    orders: Mapped[list[Orders]] = relationship(back_populates="customer", passive_deletes="all")
 
 class Address(Base):
     __tablename__ = "address"

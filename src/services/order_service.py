@@ -67,7 +67,7 @@ def create_order(session, customer_id, address_id, items, payment_method):
         check_address_owner(session, address_id, customer_id)
         get_current_prices(session, book_ids)
 
-        order = Orders(customer_id=customer_id, address_id=address_id)
+        order = Orders(address_id=address_id)
         session.add(order)
         session.flush()
 

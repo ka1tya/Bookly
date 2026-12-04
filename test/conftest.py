@@ -91,7 +91,7 @@ def make_book(session):
 def make_order(session, make_address):
     def factory(status=ORDER_NEW, address=None, **kw):
         address = address or make_address()
-        data = dict(customer_id=address.customer_id, address_id=address.id, status=status)
+        data = dict(address_id=address.id, status=status)
         data.update(kw)
         obj = Orders(**data)
         session.add(obj)

@@ -33,7 +33,7 @@ def customer_orders(session, customer_id, status=None, page=1, page_size=10):
     query = (
         select(Orders.id, Orders.date, Orders.status, Address.city, Address.street)
         .join(Address, Address.id == Orders.address_id)
-        .where(Orders.customer_id == customer_id)
+        .where(Address.customer_id == customer_id)
     )
     if status is not None:
         query = query.where(Orders.status == status)

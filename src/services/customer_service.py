@@ -67,7 +67,7 @@ def change_order_address(session, order_id, address_id):
             raise NotFoundError("Замовлення не знайдено")
         if order.status not in ACTIVE_STATUSES:
             raise OrderStatusError(f"Замовлення має статус \"{order.status}\", адресу змінити вже не можна")
-        check_address_owner(session, address_id, order.customer_id)
+        check_address_owner(session, address_id, order.address.customer_id)
         order.address_id = address_id
         session.commit()
         return order

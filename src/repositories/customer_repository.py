@@ -21,7 +21,7 @@ def sales_by_city(session):
     city_sales = (
         select(
             Address.city,
-            func.count(func.distinct(Orders.customer_id)).label("customers"),
+            func.count(func.distinct(Address.customer_id)).label("customers"),
             func.count(func.distinct(Orders.id)).label("orders"),
             func.sum(OrderItem.quantity * OrderItem.unit_price).label("revenue"),
         )
