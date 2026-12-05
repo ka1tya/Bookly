@@ -11,18 +11,16 @@ from src.models.base import Base
 
 if TYPE_CHECKING:
     from src.models.catalog import Book
-    from src.models.customer import Address, Customer
+    from src.models.customer import Address
 
 class Orders(Base):
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
-    customer_id: Mapped[int] = mapped_column(ForeignKey("customer.id", ondelete="RESTRICT"))
     address_id: Mapped[int] = mapped_column(ForeignKey("address.id", ondelete="RESTRICT"))
     date: Mapped[datetime.date] = mapped_column(Date, server_default=func.current_date())
     status: Mapped[str] = mapped_column(String(20), server_default="нове")
 
-    customer: Mapped[Customer] = relationship(back_populates="orders")
     address: Mapped[Address] = relationship(back_populates="orders")
     items: Mapped[list[OrderItem]] = relationship(back_populates="order")
     payment: Mapped[Payment | None] = relationship(back_populates="order")

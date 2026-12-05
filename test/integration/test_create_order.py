@@ -25,7 +25,7 @@ def test_create_order(session):
 
     assert order.id is not None
     assert order.status == ORDER_NEW
-    assert order.customer_id == 1
+    assert order.address.customer_id == 1
     assert order.address_id == 1
     assert {(item.book_id, item.quantity) for item in order.items} == {(1, 2), (5, 1)}
     assert order.payment.amount == Decimal("880.00")

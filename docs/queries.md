@@ -17,7 +17,7 @@
 ```sql
 WITH city_sales AS (
     SELECT a.city,
-           COUNT(DISTINCT o.customer_id) AS customers,
+           COUNT(DISTINCT a.customer_id) AS customers,
            COUNT(DISTINCT o.id) AS orders,
            SUM(oi.quantity * oi.unit_price) AS revenue
     FROM address a
