@@ -12,4 +12,4 @@ COPY pyproject.toml .
 COPY src ./src
 COPY test ./test
 
-CMD ["python", "-m", "src.main"]
+CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000"]
