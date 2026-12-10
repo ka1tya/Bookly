@@ -2,11 +2,10 @@ from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from src.models import OrderItem, Payment
 from src.models.constants import ORDER_CANCELLED, ORDER_NEW, ORDER_RECEIVED, ORDER_SHIPPED, PAYMENT_CARD, PAYMENT_CASH, PAYMENT_PAID
-from src.services.errors import ConflictError, NotFoundError, OrderStatusError, ValidationError
+from src.services.errors import ConflictError, LockedError, NotFoundError, OrderStatusError, ValidationError
 from src.services.payment_service import add_items_to_order, confirm_cash_payment, remove_order_item
 
 pytestmark = pytest.mark.integration
@@ -286,7 +285,7 @@ def test_confirm_cash_lock(engine):
 
         with Session(engine) as session:
             session.execute(text("SET lock_timeout = '1s'"))
-            with pytest.raises(OperationalError):
+            with pytest.raises(LockedError):
                 confirm_cash_payment(session, order_id=3)
 
         other.rollback()
