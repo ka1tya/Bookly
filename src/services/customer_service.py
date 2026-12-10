@@ -1,7 +1,6 @@
 import re
 from src.models.constants import ACTIVE_STATUSES
 from src.repositories import customer_repository
-from src.repositories.transaction import cancel, save
 from src.services.errors import ConflictError, NotFoundError, OrderStatusError, ValidationError
 
 EMAIL_PATTERN = r"[\w.+-]+@[\w-]+(\.[\w-]+)+"
@@ -34,9 +33,9 @@ def register_customer(session, first_name, last_name, email, phone, addresses):
         customer = customer_repository.create_customer(session, first_name, last_name, email, phone, addresses)
         if customer is None:
             raise ConflictError("Клієнт з таким email або телефоном уже існує")
-        save(session)
+        session.commit()
     except Exception:
-        cancel(session)
+        session.rollback()
         raise
     return customer
 
@@ -58,10 +57,10 @@ def change_order_address(session, order_id, address_id):
         current_address = customer_repository.get_address(session, order.address_id)
         check_address_owner(session, address_id, current_address.customer_id)
         customer_repository.update_order_address(session, order, address_id)
-        save(session)
+        session.commit()
         return order
     except Exception:
-        cancel(session)
+        session.rollback()
         raise
 
 def delete_customer(session, customer_id):
@@ -71,9 +70,9 @@ def delete_customer(session, customer_id):
     try:
         if not customer_repository.delete_customer(session, customer):
             raise ConflictError("Клієнта, який має замовлення, видалити не можна")
-        save(session)
+        session.commit()
     except Exception:
-        cancel(session)
+        session.rollback()
         raise
 
 def find_customer(session, email):
