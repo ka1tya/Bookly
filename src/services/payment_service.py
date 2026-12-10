@@ -1,6 +1,5 @@
 from psycopg.errors import LockNotAvailable
 from sqlalchemy.exc import IntegrityError, OperationalError
-from src.models import OrderItem, Payment
 from src.models.constants import ORDER_NEW, ORDER_RECEIVED, PAYMENT_CASH, PAYMENT_METHODS, PAYMENT_PAID, PAYMENT_PENDING
 from src.repositories import payment_repository as repo
 from src.services.errors import ConflictError, LockedError, NotFoundError, OrderStatusError, ValidationError
@@ -28,21 +27,18 @@ def add_items(session, order, items):
         book = repo.get_book(session, item["book_id"])
         if book is None:
             raise NotFoundError(f"Книгу {item['book_id']} не знайдено")
-        session.add(OrderItem(order_id=order.id, book_id=book.id, quantity=item["quantity"], unit_price=book.price))
-    session.flush()
+        repo.add_order_item(session, order.id, book.id, item["quantity"], book.price)
 
 def create_pending_payment(session, order, method):
     total = repo.items_total(session, order.id)
     payment = repo.get_payment(session, order.id)
     if payment is None:
-        payment = Payment(order_id=order.id, amount=total, method=method, status=PAYMENT_PENDING)
-        session.add(payment)
+        payment = repo.add_payment(session, order.id, total, method, PAYMENT_PENDING)
     elif payment.status != PAYMENT_PENDING:
         raise ConflictError("Платіж уже оплачено, суму змінити не можна")
     else:
         payment.amount = total
         payment.method = method
-    session.flush()
     return payment
 
 def add_items_to_order(session, order_id, items, method):
@@ -62,7 +58,7 @@ def add_items_to_order(session, order_id, items, method):
     except Exception:
         session.rollback()
         raise
-    session.refresh(order)
+    repo.refresh_order(session, order)
     return order
 
 def confirm_cash_payment(session, order_id):
@@ -103,8 +99,7 @@ def remove_order_item(session, order_id, book_id):
             raise NotFoundError("Такої позиції в замовленні немає")
         if repo.count_order_items(session, order_id) == 1:
             raise ValidationError("Остання позиція: замовлення не може бути порожнім")
-        session.delete(item)
-        session.flush()
+        repo.delete_order_item(session, order_id, book_id)
         payment = repo.get_payment_for_update(session, order_id)
         if payment is not None:
             if payment.status != PAYMENT_PENDING:
