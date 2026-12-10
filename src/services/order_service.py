@@ -74,3 +74,12 @@ def create_order(session, customer_id, address_id, items, payment_method):
         session.rollback()
         raise
     return repo.load_items_and_payment(session, order)
+
+def find_authors(session, name, page=1, page_size=10):
+    return repo.search_authors(session, name, page, page_size)
+
+def find_customer_orders(session, customer_id, status=None, page=1, page_size=10):
+    return repo.customer_orders(session, customer_id, status, page, page_size)
+
+def audit_orders(session):
+    return repo.orders_audit(session)
