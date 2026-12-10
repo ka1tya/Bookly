@@ -1,10 +1,49 @@
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from src.models import Address, Customer, OrderItem, Orders
 from src.models.constants import ORDER_CANCELLED
 
 def find_by_email(session, email):
     query = select(Customer).where(func.lower(Customer.email) == email.lower())
     return session.scalar(query)
+
+def get_customer(session, customer_id):
+    return session.get(Customer, customer_id)
+
+def get_address(session, address_id):
+    return session.get(Address, address_id)
+
+def lock_order(session, order_id):
+    return session.get(Orders, order_id, with_for_update=True, populate_existing=True)
+
+def create_customer(session, first_name, last_name, email, phone, addresses):
+    customer = Customer(first_name=first_name, last_name=last_name, email=email, phone=phone)
+    for address in addresses:
+        customer.addresses.append(Address(
+            country=address["country"],
+            city=address["city"],
+            street=address["street"],
+            postal_code=address.get("postal_code"),
+        ))
+    try:
+        session.add(customer)
+        session.flush()
+    except IntegrityError:
+        return None
+    return customer
+
+def update_order_address(session, order, address_id):
+    order.address_id = address_id
+    session.flush()
+    return order
+
+def delete_customer(session, customer):
+    try:
+        session.delete(customer)
+        session.flush()
+    except IntegrityError:
+        return False
+    return True
 
 def addresses_in_city(session, city, limit=10, offset=0):
     query = (
