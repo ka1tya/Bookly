@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from src.models import Author, Book
-from src.repositories.book_repository import add_categories, in_orders, lock_book
+from src.repositories.book_repository import add_categories, in_orders, insert_book, lock_book
 from src.services.book_errors import BookInOrdersError
 from src.services.errors import ConflictError, LockedError, NotFoundError, ValidationError
 
@@ -44,12 +44,10 @@ def create_book_with_categories(session, author_id, title, published_year, price
         if session.get(Author, author_id) is None:
             raise NotFoundError("Автора не знайдено")
 
-        book = Book(author_id=author_id, title=title.strip(), published_year=published_year, price=price)
-        session.add(book)
-        session.flush()
+        book_id = insert_book(session, author_id, title.strip(), published_year, price)
 
         try:
-            add_categories(session, book.id, category_ids)
+            add_categories(session, book_id, category_ids)
         except IntegrityError as e:
             if isinstance(e.orig, ForeignKeyViolation):
                 raise NotFoundError("Категорію не знайдено")
@@ -62,6 +60,7 @@ def create_book_with_categories(session, author_id, title, published_year, price
     except Exception:
         session.rollback()
         raise
+    book = session.get(Book, book_id)
     session.refresh(book, ["author", "categories"])
     return book
 
