@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from psycopg.errors import ForeignKeyViolation, LockNotAvailable
-from sqlalchemy.exc import IntegrityError, OperationalError
+from psycopg.errors import LockNotAvailable
+from sqlalchemy.exc import OperationalError
 
 from src.repositories.book_repository import (
     add_categories, delete_book, get_author, get_prices, in_orders, insert_book, load_book, lock_book, set_price
@@ -45,18 +45,13 @@ def create_book_with_categories(session, author_id, title, published_year, price
             raise NotFoundError("Автора не знайдено")
 
         book_id = insert_book(session, author_id, title.strip(), published_year, price)
+        if book_id is None:
+            raise ConflictError("Не вдалося зберегти книгу")
 
-        try:
-            add_categories(session, book_id, category_ids)
-        except IntegrityError as e:
-            if isinstance(e.orig, ForeignKeyViolation):
-                raise NotFoundError("Категорію не знайдено")
-            raise
+        if not add_categories(session, book_id, category_ids):
+            raise NotFoundError("Категорію не знайдено")
 
         session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise ConflictError("Не вдалося зберегти книгу")
     except Exception:
         session.rollback()
         raise
@@ -99,11 +94,9 @@ def delete_book_not_in_orders(session, book_id):
             raise NotFoundError("Книгу не знайдено")
         if in_orders(session, book_id):
             raise BookInOrdersError("Книга є в замовленнях, видалити її не можна")
-        delete_book(session, book)
+        if not delete_book(session, book):
+            raise BookInOrdersError("Книга пов'язана з іншими записами")
         session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise BookInOrdersError("Книга пов'язана з іншими записами")
     except Exception:
         session.rollback()
         raise
