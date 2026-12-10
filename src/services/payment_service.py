@@ -1,5 +1,5 @@
 from psycopg.errors import LockNotAvailable
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import OperationalError
 from src.models.constants import ORDER_NEW, ORDER_RECEIVED, PAYMENT_CASH, PAYMENT_METHODS, PAYMENT_PAID, PAYMENT_PENDING
 from src.repositories import payment_repository as repo
 from src.services.errors import ConflictError, LockedError, NotFoundError, OrderStatusError, ValidationError
@@ -27,18 +27,20 @@ def add_items(session, order, items):
         book = repo.get_book(session, item["book_id"])
         if book is None:
             raise NotFoundError(f"Книгу {item['book_id']} не знайдено")
-        repo.add_order_item(session, order.id, book.id, item["quantity"], book.price)
+        if repo.add_order_item(session, order.id, book.id, item["quantity"], book.price) is None:
+            raise ConflictError("Така книга вже є в замовленні або повторюється в списку")
 
 def create_pending_payment(session, order, method):
     total = repo.items_total(session, order.id)
     payment = repo.get_payment(session, order.id)
     if payment is None:
         payment = repo.add_payment(session, order.id, total, method, PAYMENT_PENDING)
+        if payment is None:
+            raise ConflictError("Платіж для цього замовлення вже існує")
     elif payment.status != PAYMENT_PENDING:
         raise ConflictError("Платіж уже оплачено, суму змінити не можна")
     else:
-        payment.amount = total
-        payment.method = method
+        repo.set_payment_details(payment, total, method)
     return payment
 
 def add_items_to_order(session, order_id, items, method):
@@ -52,9 +54,6 @@ def add_items_to_order(session, order_id, items, method):
         add_items(session, order, items)
         create_pending_payment(session, order, method)
         session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise ConflictError("Така книга вже є в замовленні або повторюється в списку")
     except Exception:
         session.rollback()
         raise
@@ -75,7 +74,7 @@ def confirm_cash_payment(session, order_id):
             raise ConflictError(f"Платіж має статус \"{payment.status}\", підтвердити його не можна")
         if order.status != ORDER_RECEIVED:
             raise OrderStatusError("Готівку можна підтвердити лише після того, як замовлення отримано")
-        payment.status = PAYMENT_PAID
+        repo.set_payment_status(payment, PAYMENT_PAID)
         session.commit()
         return payment
     except OperationalError as e:
@@ -104,7 +103,7 @@ def remove_order_item(session, order_id, book_id):
         if payment is not None:
             if payment.status != PAYMENT_PENDING:
                 raise ConflictError("Платіж уже оплачено, суму змінити не можна")
-            payment.amount = repo.items_total(session, order_id)
+            repo.set_payment_amount(payment, repo.items_total(session, order_id))
         session.commit()
         return order
     except Exception:

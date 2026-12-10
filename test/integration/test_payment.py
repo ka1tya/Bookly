@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from src.models import OrderItem, Payment
 from src.models.constants import ORDER_CANCELLED, ORDER_NEW, ORDER_RECEIVED, ORDER_SHIPPED, PAYMENT_CARD, PAYMENT_CASH, PAYMENT_PAID
 from src.services.errors import ConflictError, LockedError, NotFoundError, OrderStatusError, ValidationError
+from src.repositories import payment_repository as repo
+from src.services import payment_service
 from src.services.payment_service import add_items_to_order, confirm_cash_payment, remove_order_item
 
 pytestmark = pytest.mark.integration
@@ -289,3 +291,18 @@ def test_confirm_cash_lock(engine):
                 confirm_cash_payment(session, order_id=3)
 
         other.rollback()
+
+def test_repo_add_payment_duplicate_returns_none(session, make_order, make_payment):
+    order = make_order()
+    make_payment(order)
+
+    assert repo.add_payment(session, order.id, Decimal("10.00"), PAYMENT_CASH, "очікує") is None
+    assert count_payments(session, order.id) == 1
+
+def test_create_pending_payment_conflict_when_repo_returns_none(session, make_order, make_book, monkeypatch):
+    order = make_order()
+    make_book()
+    monkeypatch.setattr(payment_service.repo, "add_payment", lambda *args: None)
+
+    with pytest.raises(ConflictError):
+        payment_service.create_pending_payment(session, order, PAYMENT_CASH)
