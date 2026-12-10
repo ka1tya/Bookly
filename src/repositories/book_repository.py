@@ -1,6 +1,10 @@
 from sqlalchemy import exists, insert, select
 
-from src.models import Book, OrderItem, book_category
+from src.models import Author, Book, OrderItem, book_category
+
+
+def get_author(session, author_id):
+    return session.get(Author, author_id)
 
 
 def lock_book(session, book_id, nowait=False):
@@ -21,5 +25,26 @@ def add_categories(session, book_id, category_ids):
     session.execute(insert(book_category), rows)
 
 
+def load_book(session, book_id):
+    book = session.get(Book, book_id)
+    session.refresh(book, ["author", "categories"])
+    return book
+
+
+def set_price(book, price):
+    book.price = price
+
+
 def in_orders(session, book_id):
     return session.scalar(select(exists().where(OrderItem.book_id == book_id)))
+
+
+def delete_book(session, book):
+    book.categories.clear()
+    session.flush()
+    session.delete(book)
+
+
+def get_prices(session, book_ids):
+    rows = session.execute(select(Book.id, Book.price).where(Book.id.in_(book_ids))).all()
+    return {book_id: price for book_id, price in rows}

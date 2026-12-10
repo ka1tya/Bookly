@@ -2,11 +2,11 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from psycopg.errors import ForeignKeyViolation, LockNotAvailable
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from src.models import Author, Book
-from src.repositories.book_repository import add_categories, in_orders, insert_book, lock_book
+from src.repositories.book_repository import (
+    add_categories, delete_book, get_author, get_prices, in_orders, insert_book, load_book, lock_book, set_price
+)
 from src.services.book_errors import BookInOrdersError
 from src.services.errors import ConflictError, LockedError, NotFoundError, ValidationError
 
@@ -41,7 +41,7 @@ def validate_book(title, year, price, category_ids):
 def create_book_with_categories(session, author_id, title, published_year, price, category_ids):
     price = validate_book(title, published_year, price, category_ids)
     try:
-        if session.get(Author, author_id) is None:
+        if get_author(session, author_id) is None:
             raise NotFoundError("Автора не знайдено")
 
         book_id = insert_book(session, author_id, title.strip(), published_year, price)
@@ -60,9 +60,7 @@ def create_book_with_categories(session, author_id, title, published_year, price
     except Exception:
         session.rollback()
         raise
-    book = session.get(Book, book_id)
-    session.refresh(book, ["author", "categories"])
-    return book
+    return load_book(session, book_id)
 
 
 def check_new_price(old, new):
@@ -81,7 +79,7 @@ def change_book_price(session, book_id, new_price, nowait=False):
         book = lock_book(session, book_id, nowait)
         if book is None:
             raise NotFoundError("Книгу не знайдено")
-        book.price = check_new_price(book.price, new_price)
+        set_price(book, check_new_price(book.price, new_price))
         session.commit()
         return book
     except OperationalError as e:
@@ -101,9 +99,7 @@ def delete_book_not_in_orders(session, book_id):
             raise NotFoundError("Книгу не знайдено")
         if in_orders(session, book_id):
             raise BookInOrdersError("Книга є в замовленнях, видалити її не можна")
-        book.categories.clear()
-        session.flush()
-        session.delete(book)
+        delete_book(session, book)
         session.commit()
     except IntegrityError:
         session.rollback()
@@ -117,8 +113,7 @@ def get_current_prices(session, book_ids):
     ids = set(book_ids)
     if not ids:
         return {}
-    rows = session.execute(select(Book.id, Book.price).where(Book.id.in_(ids))).all()
-    prices = {book_id: price for book_id, price in rows}
+    prices = get_prices(session, ids)
     missing = ids - prices.keys()
     if missing:
         raise NotFoundError(f"Книги {sorted(missing)} не знайдено")
