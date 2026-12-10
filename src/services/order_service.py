@@ -1,4 +1,3 @@
-from sqlalchemy.exc import IntegrityError
 from src.models.constants import ALLOWED_TRANSITIONS, ORDER_CANCELLED, ORDER_STATUSES
 from src.repositories import order_repository as repo
 from src.services.book_service import get_current_prices
@@ -26,7 +25,7 @@ def change_order_status(session, order_id, new_status, nowait=False):
     try:
         order = lock_order(session, order_id, nowait)
         check_transition(order.status, new_status)
-        order.status = new_status
+        repo.update_order_status(session, order, new_status)
         session.commit()
         return order
     except Exception:
@@ -65,13 +64,12 @@ def create_order(session, customer_id, address_id, items, payment_method):
         get_current_prices(session, book_ids)
 
         order = repo.add_order(session, address_id)
+        if order is None:
+            raise ConflictError("Не вдалося створити замовлення: дані змінилися, спробуйте ще раз")
 
         add_items(session, order, items)
         create_pending_payment(session, order, payment_method)
         session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise ConflictError("Не вдалося створити замовлення: дані змінилися, спробуйте ще раз")
     except Exception:
         session.rollback()
         raise

@@ -1,4 +1,5 @@
-from sqlalchemy import and_, case, delete, func, insert, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from src.models import Address, Author, Customer, OrderItem, Orders, Payment
 from src.models.constants import ORDER_RECEIVED, ORDER_STATUSES, PAYMENT_CASH, PAYMENT_PAID
 from src.services.errors import ValidationError
@@ -19,8 +20,18 @@ def get_order_for_update(session, order_id, nowait=False):
     return session.get(Orders, order_id, with_for_update={"nowait": nowait}, populate_existing=True)
 
 def add_order(session, address_id):
-    order_id = session.scalar(insert(Orders).values(address_id=address_id).returning(Orders.id))
-    return session.get(Orders, order_id)
+    order = Orders(address_id=address_id)
+    try:
+        session.add(order)
+        session.flush()
+    except IntegrityError:
+        return None
+    return order
+
+def update_order_status(session, order, new_status):
+    order.status = new_status
+    session.flush()
+    return order
 
 def delete_order(session, order):
     session.execute(delete(Payment).where(Payment.order_id == order.id))
