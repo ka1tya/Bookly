@@ -1,8 +1,10 @@
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from src.controllers import customer_controller
 from src.services.errors import ConflictError, NotFoundError, ValidationError
 
 app = FastAPI(title="Bookly", description="HTTP API інтернет-магазину книг")
+app.include_router(customer_controller.router)
 
 @app.exception_handler(ValidationError)
 def validation_error(request, error):

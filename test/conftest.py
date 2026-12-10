@@ -1,11 +1,11 @@
 import itertools
 from decimal import Decimal
-
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
-
-from src.db import TEST_DATABASE_URL
+from src.app import app
+from src.db import TEST_DATABASE_URL, get_db
 from src.models import Address, Author, Book, Customer, OrderItem, Orders, Payment
 from src.models.constants import ORDER_NEW, PAYMENT_CARD, PAYMENT_PENDING
 
@@ -24,6 +24,13 @@ def session(engine):
     session.close()
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture
+def client(session):
+    app.dependency_overrides[get_db] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
 _counter = itertools.count(1)
 
