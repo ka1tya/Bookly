@@ -1,5 +1,5 @@
-from sqlalchemy import and_, case, func, or_, select
-from src.models import Address, Author, OrderItem, Orders, Payment
+from sqlalchemy import and_, case, delete, func, insert, or_, select
+from src.models import Address, Author, Customer, OrderItem, Orders, Payment
 from src.models.constants import ORDER_RECEIVED, ORDER_STATUSES, PAYMENT_CASH, PAYMENT_PAID
 from src.services.errors import ValidationError
 
@@ -11,6 +11,25 @@ def page_offset(page, page_size):
     if not isinstance(page_size, int) or not 1 <= page_size <= MAX_PAGE_SIZE:
         raise ValidationError(f"Розмір сторінки має бути від 1 до {MAX_PAGE_SIZE}")
     return (page - 1) * page_size
+
+def get_customer(session, customer_id):
+    return session.get(Customer, customer_id)
+
+def get_order_for_update(session, order_id, nowait=False):
+    return session.get(Orders, order_id, with_for_update={"nowait": nowait}, populate_existing=True)
+
+def add_order(session, address_id):
+    order_id = session.scalar(insert(Orders).values(address_id=address_id).returning(Orders.id))
+    return session.get(Orders, order_id)
+
+def delete_order(session, order):
+    session.execute(delete(Payment).where(Payment.order_id == order.id))
+    session.execute(delete(OrderItem).where(OrderItem.order_id == order.id))
+    session.delete(order)
+
+def load_items_and_payment(session, order):
+    session.refresh(order, ["items", "payment"])
+    return order
 
 def search_authors(session, name, page=1, page_size=10):
     if not name or not name.strip():
