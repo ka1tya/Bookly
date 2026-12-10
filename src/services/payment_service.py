@@ -1,8 +1,9 @@
-from sqlalchemy.exc import IntegrityError
+from psycopg.errors import LockNotAvailable
+from sqlalchemy.exc import IntegrityError, OperationalError
 from src.models import OrderItem, Payment
 from src.models.constants import ORDER_NEW, ORDER_RECEIVED, PAYMENT_CASH, PAYMENT_METHODS, PAYMENT_PAID, PAYMENT_PENDING
 from src.repositories import payment_repository as repo
-from src.services.errors import ConflictError, NotFoundError, OrderStatusError, ValidationError
+from src.services.errors import ConflictError, LockedError, NotFoundError, OrderStatusError, ValidationError
 
 MIN_QUANTITY = 1
 MAX_QUANTITY = 10
@@ -13,8 +14,13 @@ def validate_items(items, method):
     if not items:
         raise ValidationError("Потрібна хоча б одна позиція")
     for item in items:
+        if not isinstance(item, dict):
+            raise ValidationError("Позиція має бути словником з book_id і quantity")
+        book_id = item.get("book_id")
+        if not isinstance(book_id, int) or isinstance(book_id, bool):
+            raise ValidationError("Потрібен цілий book_id")
         quantity = item.get("quantity")
-        if not isinstance(quantity, int) or not MIN_QUANTITY <= quantity <= MAX_QUANTITY:
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or not MIN_QUANTITY <= quantity <= MAX_QUANTITY:
             raise ValidationError(f"Кількість має бути від {MIN_QUANTITY} до {MAX_QUANTITY}")
 
 def add_items(session, order, items):
@@ -76,6 +82,11 @@ def confirm_cash_payment(session, order_id):
         payment.status = PAYMENT_PAID
         session.commit()
         return payment
+    except OperationalError as e:
+        session.rollback()
+        if isinstance(e.orig, LockNotAvailable):
+            raise LockedError("Замовлення зараз змінює інший користувач")
+        raise
     except Exception:
         session.rollback()
         raise

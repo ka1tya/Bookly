@@ -77,8 +77,17 @@ def test_invalid_book_not_saved():
     session = MagicMock()
     with pytest.raises(ValidationError):
         create_book_with_categories(session, 1, "", 2020, 100, [1])
-    session.add.assert_not_called()
+    session.execute.assert_not_called()
+    session.scalar.assert_not_called()
     session.commit.assert_not_called()
+
+
+def test_create_book_without_session_add():
+    session = MagicMock()
+    session.scalar.return_value = 10
+    create_book_with_categories(session, 1, "Книга", 2020, 100, [1, 2])
+    session.add.assert_not_called()
+    session.commit.assert_called_once()
 
 
 def test_wrong_price_rollback():
