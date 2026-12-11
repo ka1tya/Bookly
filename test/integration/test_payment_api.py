@@ -81,3 +81,40 @@ def test_remove_missing_item(client):
 
 def test_remove_item_not_new_order(client):
     assert client.delete("/orders/1/items/1").status_code == 409
+
+def test_payments_by_status_and_method(client):
+    response = client.get("/payments", params={"status": PAYMENT_PENDING, "method": PAYMENT_CASH})
+
+    assert response.status_code == 200
+    assert [payment["id"] for payment in response.json()] == [4, 2]
+
+def test_payments_pagination(client):
+    response = client.get("/payments", params={"status": PAYMENT_PENDING, "method": PAYMENT_CASH, "page": 2, "page_size": 1})
+
+    assert [payment["id"] for payment in response.json()] == [2]
+
+def test_payments_unknown_status(client):
+    assert client.get("/payments", params={"status": "невідомо", "method": PAYMENT_CASH}).status_code == 400
+
+def test_payments_bad_page(client):
+    assert client.get("/payments", params={"status": PAYMENT_PENDING, "method": PAYMENT_CASH, "page": 0}).status_code == 400
+
+def test_payments_missing_param(client):
+    assert client.get("/payments", params={"status": PAYMENT_PENDING}).status_code == 422
+
+def test_order_items_with_titles(client):
+    response = client.get("/orders/2/items")
+
+    assert response.status_code == 200
+    assert response.json() == [{"title": response.json()[0]["title"], "quantity": 2, "unit_price": "300.00", "line_total": "600.00"}]
+
+def test_order_items_with_titles_missing_order(client):
+    assert client.get("/orders/999/items").status_code == 404
+
+def test_monthly_payments_report(client):
+    response = client.get("/payments/report")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert rows
+    assert set(rows[0]) == {"month", "method", "payments_count", "total_amount", "cumulative_amount", "place"}
