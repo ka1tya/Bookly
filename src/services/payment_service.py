@@ -1,7 +1,7 @@
 from psycopg.errors import LockNotAvailable
 from sqlalchemy.exc import OperationalError
 from src.models.constants import ORDER_NEW, ORDER_RECEIVED, PAYMENT_CASH, PAYMENT_METHODS, PAYMENT_PAID, PAYMENT_PENDING
-from src.repositories import payment_repository as repo
+from src.repositories import payment_queries, payment_repository as repo
 from src.services.errors import ConflictError, LockedError, NotFoundError, OrderStatusError, ValidationError
 
 MIN_QUANTITY = 1
@@ -109,3 +109,12 @@ def remove_order_item(session, order_id, book_id):
     except Exception:
         session.rollback()
         raise
+
+def find_payments(session, status, method, page=1, page_size=10):
+    return payment_queries.payments_by_status_and_method(session, status, method, page, page_size)
+
+def order_items_with_titles(session, order_id):
+    return payment_queries.order_items_with_titles(session, order_id)
+
+def monthly_report(session):
+    return payment_queries.monthly_payments_report(session)
