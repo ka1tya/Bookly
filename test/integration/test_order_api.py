@@ -1,16 +1,7 @@
 import pytest
-from fastapi.testclient import TestClient
-from src.app import app
-from src.db import get_db
 from src.models.constants import ORDER_ASSEMBLING, ORDER_NEW, PAYMENT_CARD, PAYMENT_PENDING
 
 pytestmark = pytest.mark.integration
-
-@pytest.fixture
-def client(session):
-    app.dependency_overrides[get_db] = lambda: session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 NEW_ORDER = {
     "customer_id": 1,
