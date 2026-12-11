@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from psycopg.errors import LockNotAvailable
 from sqlalchemy.exc import OperationalError
 
+from src.repositories import book_queries
 from src.repositories.book_repository import (
     add_categories, delete_book, get_author, get_prices, in_orders, insert_book, load_book, lock_book, set_price
 )
@@ -111,3 +112,15 @@ def get_current_prices(session, book_ids):
     if missing:
         raise NotFoundError(f"Книги {sorted(missing)} не знайдено")
     return prices
+
+
+def find_books(session, title, page=1, page_size=10):
+    return book_queries.search_by_title(session, title, page, page_size)
+
+
+def find_category_books(session, category_id, max_price=None, page=1, page_size=10):
+    return book_queries.books_in_category(session, category_id, max_price, page, page_size)
+
+
+def revenue_ranking(session):
+    return book_queries.book_revenue_ranking(session)
