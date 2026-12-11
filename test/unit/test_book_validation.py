@@ -3,15 +3,18 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from src.services.book_service import (
     change_book_price,
     check_new_price,
     create_book_with_categories,
+    delete_book_not_in_orders,
     to_decimal,
     validate_book,
 )
-from src.services.errors import ValidationError
+from src.services.book_errors import BookInOrdersError
+from src.services.errors import ConflictError, ValidationError
 
 YEAR = date.today().year
 
@@ -95,5 +98,24 @@ def test_wrong_price_rollback():
     session.get.return_value = MagicMock(price=Decimal("100.00"))
     with pytest.raises(ValidationError):
         change_book_price(session, 1, "500.00")
+    session.commit.assert_not_called()
+    session.rollback.assert_called_once()
+
+
+def test_book_insert_failed():
+    session = MagicMock()
+    session.scalar.side_effect = IntegrityError("insert", {}, Exception())
+    with pytest.raises(ConflictError):
+        create_book_with_categories(session, 1, "Книга", 2020, 100, [1])
+    session.commit.assert_not_called()
+    session.rollback.assert_called_once()
+
+
+def test_book_delete_failed():
+    session = MagicMock()
+    session.scalar.return_value = False
+    session.flush.side_effect = IntegrityError("delete", {}, Exception())
+    with pytest.raises(BookInOrdersError):
+        delete_book_not_in_orders(session, 1)
     session.commit.assert_not_called()
     session.rollback.assert_called_once()
