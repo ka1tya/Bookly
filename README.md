@@ -269,12 +269,13 @@ with get_session() as session:
                                  [{"country": "Україна", "city": "Львів", "street": "вул. Городоцька 5"}])
     order = create_order(session, customer.id, customer.addresses[0].id,
                          [{"book_id": 1, "quantity": 2}, {"book_id": 5, "quantity": 1}], "готівка")
-    print(order.id, order.status, order.payment.amount)   
+    print(order.id, order.status, order.payment.amount)   # 6 нове 880.00
+
     for status in ["збирається", "відправлено", "отримано"]:
         change_order_status(session, order.id, status)
 
     payment = confirm_cash_payment(session, order.id)
-    print(payment.status)   
+    print(payment.status)   # оплачено
 ```
 
 Книга з категоріями і зміна ціни:
@@ -286,10 +287,10 @@ from src.services.book_service import change_book_price, create_book_with_catego
 with get_session() as session:
     book = create_book_with_categories(session, author_id=3, title="Зелена миля", published_year=1996,
                                        price=310, category_ids=[3, 6])
-    print(book.id, book.title, [c.category_name for c in book.categories])   
+    print(book.id, book.title, [c.category_name for c in book.categories])   # 8 Зелена миля ['Жахи', 'Трилер']
 
     book = change_book_price(session, book.id, 330)
-    print(book.price)  
+    print(book.price)   # 330
 ```
 
 Помилки. Сценарії кидають винятки з `src/services/errors.py` і відкочують транзакцію:
@@ -304,7 +305,7 @@ with get_session() as session:
         create_order(session, customer_id=1, address_id=3, items=[{"book_id": 1, "quantity": 1}],
                      payment_method="картка")
     except AppError as error:
-        print(type(error).__name__, error)   
+        print(type(error).__name__, error)   # ConflictError Адреса належить іншому клієнту
 ```
 
 ### Запити
@@ -316,9 +317,9 @@ from src.repositories.order_repository import customer_orders, orders_audit, sea
 with get_session() as session:
     print([a.last_name for a in search_authors(session, "кінг")])   # ['Кінг']
     for row in customer_orders(session, customer_id=1):
-        print(row.id, row.date, row.status, row.city)   
-                                                        
-    print(orders_audit(session))  
+        print(row.id, row.date, row.status, row.city)   # 2 2025-09-15 відправлено Київ
+                                                        # 1 2025-09-01 отримано Київ
+    print(orders_audit(session))   # [] — на демо-даних порушень немає
 ```
 
 Опис складних запитів: [docs/queries.md](docs/queries.md).
